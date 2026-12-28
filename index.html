@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لمريم</title>
+<meta name="claude:search" content="صفحة فيها بوكيه ورد أحمر ثلاثي الأبعاد تلفه بالسحب، مع فراشة وزرار يفتح رسالة حب.">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(circle at 50% 30%,#1f5560,#08222b 75%); color:#f4ead9; font-family:"Amiri",serif; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px; }
+  canvas { width:min(100%,440px); height:540px; touch-action:none; cursor:grab; }
+  button { font:inherit; font-size:20px; padding:8px 30px; border:0; border-radius:24px; background:#e8c36a; color:#08222b; cursor:pointer; }
+  dialog { border:2px solid #e8c36a; border-radius:16px; background:#fffaf0; color:#3a1420; max-width:88vw; width:380px; text-align:center; font-size:22px; line-height:2; padding:24px; }
+  dialog::backdrop { background:#000a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="open">💌 رسالة ليكي</button>
+<dialog id="letter">
+  <div id="text"></div>
+  <button onclick="document.getElementById('letter').close()">إغلاق</button>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const data = {
+  to: "مريم",
+  from: "يحيى",
+  message: "بحبك يامريومه بحبك اوييي و نفسي فيكي ونفسي تبقي معيا علي طول ياروحي وربنا يجعلك من نصيبي و يخليكي ليا ياروحي"
+};
+
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+camera.position.set(0, 4.2, 13);
+camera.lookAt(0, -0.4, 0);
+scene.add(new THREE.HemisphereLight(0xfff2e6, 0x332233, 0.7));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+sun.position.set(4, 8, 6);
+scene.add(sun);
+const bouquet = new THREE.Group();
+scene.add(bouquet);
+
+const mat = color => new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide });
+const reds = [0x4a020f, 0x750418, 0x980a22, 0xb5122c].map(mat);
+const green = mat(0x2f6b38), cream = mat(0xeadbbd), gold = mat(0xd9ab45);
+
+cream.emissive.set(0x5a5040);
+
+// بتلة منحنية لها تقعر وحرف مقلوب لبرة
+function petal(width, height, open) {
+  const g = new THREE.PlaneGeometry(1, 1, 10, 10);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2, v = p.getY(i) + 0.5;
+    const w = width * Math.sin(Math.min(v * 0.8 + 0.1, 1) * Math.PI * 0.62);
+    const x = u * w / 2;
+    const y = v * height * (1 - 0.18 * u * u);
+    const z = open * v * v - 0.22 * width * u * u + 0.16 * Math.pow(v, 6) + 0.015 * Math.sin(u * 7) * v;
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// طبقات البتلات من القلب لبرة: [العدد، البعد، العرض، الطول، الفتحة]
+const layers = [[3, 0.04, 0.3, 0.5, -0.06], [4, 0.1, 0.42, 0.55, -0.02], [5, 0.18, 0.52, 0.58, 0.1], [6, 0.26, 0.62, 0.58, 0.24], [7, 0.32, 0.66, 0.52, 0.42]];
+const shapes = layers.map(l => petal(l[2], l[3], l[4]));
+
+function makeRose() {
+  const rose = new THREE.Group();
+  layers.forEach(([count, radius], n) => {
+    for (let i = 0; i < count; i++) {
+      const a = i / count * Math.PI * 2 + n * 1.3;
+      const m = new THREE.Mesh(shapes[n], reds[(n + i) % 2 + Math.min(n, 2)]);
+      m.position.set(Math.sin(a) * radius, -n * 0.04, Math.cos(a) * radius);
+      m.rotation.y = a;
+      rose.add(m);
+    }
+  });
+  return rose;
+}
+
+function stem(from, to) {
+  const d = to.clone().sub(from);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, d.length(), 6), green);
+  m.position.copy(from).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  bouquet.add(m);
+}
+
+const tie = new THREE.Vector3(0, -2.4, 0);
+const up = new THREE.Vector3(0, 1, 0);
+const roses = [];
+for (let i = 0; i < 29; i++) {
+  const d = Math.sqrt((i + 0.5) / 29), a = i * 2.39996;
+  const pos = new THREE.Vector3(2.45 * d * Math.cos(a), 1.5 - 1.3 * d * d, 2.45 * d * Math.sin(a));
+  const rose = makeRose();
+  rose.position.copy(pos);
+  rose.quaternion.setFromUnitVectors(up, new THREE.Vector3(pos.x * 0.28, 1, pos.z * 0.28).normalize());
+  rose.rotateY(i);
+  bouquet.add(rose);
+  roses.push(rose);
+  stem(pos, tie);
+}
+
+// ورق التغليف بتموجات: الجزء اللي فوق، والديل اللي تحت الفيونكة
+function wrap(topR, bottomR, topY, bottomY, waves) {
+  const g = new THREE.CylinderGeometry(topR, bottomR, topY - bottomY, 96, 12, true);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
+    const h = (y + (topY - bottomY) / 2) / (topY - bottomY);
+    const fold = 1 + 0.07 * Math.sin(a * 11);
+    const edge = waves * h * h * (Math.sin(a * 5) + 0.4 * Math.sin(a * 13));
+    p.setXYZ(i, x * fold, y + edge, z * fold);
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, cream);
+  m.position.y = (topY + bottomY) / 2;
+  bouquet.add(m);
+}
+wrap(2.75, 0.42, 0.25, -2.4, 0.4);
+wrap(0.42, 1.05, -2.4, -3.9, 0);
+for (let i = 0; i < 9; i++) {
+  const a = i / 9 * Math.PI * 2;
+  stem(tie, new THREE.Vector3(Math.cos(a) * 0.55, -4.6, Math.sin(a) * 0.55));
+}
+
+// الفيونكة
+const band = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.11, 10, 40), gold);
+band.rotation.x = Math.PI / 2;
+band.position.copy(tie);
+bouquet.add(band);
+[-1, 1].forEach(s => {
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 10, 30), gold);
+  loop.position.set(s * 0.38, -2.35, 0.55);
+  loop.scale.y = 0.6;
+  loop.rotation.z = s * 0.35;
+  const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 1), gold);
+  tail.position.set(s * 0.3, -2.85, 0.85);
+  tail.rotation.set(-0.25, 0, s * 0.4);
+  bouquet.add(loop, tail);
+});
+
+// كارت الاسم
+const c = document.createElement("canvas");
+c.width = 256; c.height = 112;
+const t2 = c.getContext("2d");
+t2.fillStyle = "#fffaf0"; t2.fillRect(0, 0, 256, 112);
+t2.fillStyle = "#3a1420"; t2.font = "bold 46px serif"; t2.textAlign = "center"; t2.direction = "rtl";
+t2.fillText(`إلى ${data.to}`, 128, 70);
+const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+// الكارت ثابت في الفيونكة
+tag.material.side = THREE.DoubleSide;
+tag.position.set(0, -2.75, 1.1);
+tag.rotation.set(-0.2, 0, 0);
+bouquet.add(tag);
+
+// الفراشة
+const butterfly = new THREE.Group();
+const wingShape = new THREE.Shape();
+wingShape.moveTo(0, 0);
+wingShape.bezierCurveTo(0.2, 0.55, 0.75, 0.6, 0.55, 0.1);
+wingShape.bezierCurveTo(0.65, -0.35, 0.15, -0.4, 0, 0);
+const blue = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, side: THREE.DoubleSide });
+const wings = [1, -1].map(side => {
+  const wing = new THREE.Mesh(new THREE.ShapeGeometry(wingShape), blue);
+  wing.scale.x = side;
+  butterfly.add(wing);
+  return wing;
+});
+butterfly.rotation.x = -0.8;
+scene.add(butterfly);
+
+// سحب لكل الاتجاهات: يمين وشمال = لف، فوق وتحت = تشوفه من فوق أو من تحت
+let dragging = false, lastX = 0, lastY = 0, tilt = 0.3, turn = 0, start;
+canvas.onpointerdown = e => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); };
+canvas.onpointermove = e => {
+  if (!dragging) return;
+  turn -= (e.clientX - lastX) * 0.01;
+  tilt = Math.max(-1.55, Math.min(1.55, tilt + (e.clientY - lastY) * 0.01));
+  lastX = e.clientX; lastY = e.clientY;
+};
+canvas.onpointerup = canvas.onpointercancel = () => dragging = false;
+
+function draw(time) {
+  start ??= time;
+  const k = Math.min((time - start) / 2500, 1);
+  roses.forEach(r => r.scale.setScalar(0.1 + 0.9 * k * (2 - k)));
+  if (!dragging) turn -= 0.004;
+  const center = -1.1, far = 16;
+  camera.position.set(far * Math.cos(tilt) * Math.sin(turn), center + far * Math.sin(tilt), far * Math.cos(tilt) * Math.cos(turn));
+  camera.lookAt(0, center, 0);
+  const t = (time - start) / 1000;
+  butterfly.position.set(Math.sin(t * 0.7) * 2.6, 2.7 + Math.sin(t * 1.9) * 0.4, 1.5);
+  wings.forEach((wing, i) => wing.rotation.y = (i ? -1 : 1) * Math.abs(Math.sin(t * 9)) * 1.1);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+document.getElementById("open").onclick = () => {
+  document.getElementById("text").innerText = `إلى ${data.to}\n${data.message}\nمن ${data.from}`;
+  document.getElementById("letter").showModal();
+};
+</script>
+</body>
+</html>
